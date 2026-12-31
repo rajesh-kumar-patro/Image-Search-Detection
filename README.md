@@ -40,3 +40,22 @@ Image-Search-Detection/
 ├── train.py            # Training script
 ├── requirements.txt    # Python dependencies
 └── .gitignore
+
+
+## Run Locally
+1. Clone the repository:
+* git clone [https://github.com/rajesh-kumar-patro/Image-Search-Detection.git](https://github.com/rajesh-kumar-patro/Image-Search-Detection.git)
+* cd Image-Search-Detection
+
+2. Create and activate a virtual environment:
+* python3 -m venv venv
+* source venv/bin/activate
+
+3. Install dependencies:
+* pip install torch --index-url [https://download.pytorch.org/whl/cpu](https://download.pytorch.org/whl/cpu)
+* pip install -r requirements.txt
+
+4. Start the app:
+* uvicorn app:app --host 127.0.0.1 --port 8000
+
+5. Open http://127.0.0.1:8000 in your browser.
