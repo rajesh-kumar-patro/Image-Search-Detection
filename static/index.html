@@ -1,0 +1,720 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Image Search & Detection</title>
+  <style>
+    :root {
+      --bg: #FAF9F6;              /* Soft Ivory */
+      --card: #FFFFFF;            /* Pure White */
+      --border: #E7E5E4;          /* Warm gray border */
+      --shadow: 0 2px 10px rgba(28, 25, 23, 0.04);
+
+      --primary: #0F766E;         /* Deep Teal */
+      --primary-hover: #115E59;   /* Darker Teal */
+      --primary-text: #FFFFFF;    /* Crisp White */
+
+      --secondary: #EA580C;       /* Vibrant Burnt Orange */
+
+      --heading: #1C1917;         /* Rich Warm Charcoal */
+      --text: #44403C;            /* Warm Body Text */
+      --muted: #78716C;           /* Muted Labels / Captions */
+
+      --badge-bg: #F0FDFA;        /* Light Teal Pill */
+      --badge-text: #0F766E;      /* Deep Teal Text */
+      --badge-border: #CCFBF1;    /* Subtle Teal Border */
+
+      --mask-teal: #14B8A6;       /* Segmentation Teal */
+      --mask-orange: #F97316;     /* Segmentation Orange */
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+      padding: clamp(12px, 3vw, 28px) clamp(10px, 2.5vw, 16px);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 1040px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: clamp(12px, 2vw, 16px);
+      padding: clamp(16px, 3vw, 28px);
+      box-shadow: var(--shadow);
+    }
+
+    .eyebrow {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--secondary);
+      margin-bottom: 6px;
+    }
+
+    h1 {
+      font-size: clamp(19px, 3.2vw, 26px);
+      line-height: 1.25;
+      font-weight: 700;
+      color: var(--heading);
+      margin-bottom: clamp(14px, 2.5vw, 20px);
+    }
+
+    /* Tabs */
+    .tabs {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: clamp(14px, 2.5vw, 20px);
+    }
+
+    .tab-btn {
+      background: var(--card);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 10px 14px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      min-height: 40px;
+      white-space: nowrap;
+    }
+
+    .tab-btn:hover {
+      background: var(--bg);
+      border-color: var(--secondary);
+      color: var(--heading);
+    }
+
+    .tab-btn.active {
+      background: var(--primary);
+      color: var(--primary-text);
+      border-color: var(--primary);
+      box-shadow: var(--shadow);
+    }
+
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+
+    /* Single Image Stage */
+    .stage {
+      width: 100%;
+      background: var(--bg);
+      border: 1px dashed var(--border);
+      border-radius: 12px;
+      min-height: clamp(220px, 42vw, 380px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      margin-bottom: 14px;
+      padding: 8px;
+    }
+
+    canvas#singleCanvas {
+      max-width: 100%;
+      max-height: clamp(260px, 55vh, 520px);
+      width: auto;
+      height: auto;
+      display: block;
+      border-radius: 6px;
+    }
+
+    /* Search / Phrase Bar */
+    .bar {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      margin-bottom: 14px;
+      box-shadow: var(--shadow);
+    }
+
+    .bar:focus-within {
+      border-color: var(--secondary);
+    }
+
+    .tag {
+      font-family: ui-monospace, SFMono-Regular, monospace;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--badge-text);
+      background: var(--badge-bg);
+      border: 1px solid var(--badge-border);
+      padding: 4px 8px;
+      border-radius: 999px;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .bar input[type="text"] {
+      flex: 1 1 180px;
+      min-width: 0;
+      background: transparent;
+      border: none;
+      color: var(--heading);
+      font-size: 15px;
+      line-height: 1.4;
+      outline: none;
+      padding: 4px 2px;
+    }
+
+    .bar input[type="text"]::placeholder {
+      color: var(--muted);
+    }
+
+    .status {
+      font-family: ui-monospace, SFMono-Regular, monospace;
+      font-size: 11px;
+      color: var(--badge-text);
+      background: var(--badge-bg);
+      border: 1px solid var(--badge-border);
+      padding: 4px 9px;
+      border-radius: 999px;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    /* Controls Row */
+    .controls {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    .controls-left {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px 14px;
+      flex: 1 1 auto;
+    }
+
+    .btn {
+      background: var(--primary);
+      color: var(--primary-text);
+      border: none;
+      padding: 10px 18px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s ease;
+      min-height: 40px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      white-space: nowrap;
+    }
+
+    .btn:hover { background: var(--primary-hover); }
+    .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+
+    .btn-secondary {
+      background: var(--card);
+      color: var(--text);
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow);
+    }
+
+    .btn-secondary:hover {
+      background: var(--bg);
+      color: var(--heading);
+    }
+
+    label.slider-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+
+    input[type="range"] {
+      accent-color: var(--secondary);
+      cursor: pointer;
+      width: 110px;
+      max-width: 32vw;
+    }
+
+    input[type="file"] { display: none; }
+
+    /* Responsive Results Grid */
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+      gap: clamp(12px, 2vw, 16px);
+      margin-top: 20px;
+    }
+
+    .result-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      box-shadow: var(--shadow);
+      min-width: 0;
+    }
+
+    .result-card canvas {
+      width: 100%;
+      aspect-ratio: 4 / 3;
+      object-fit: cover;
+      background: var(--bg);
+      display: block;
+    }
+
+    .result-meta {
+      padding: 10px 12px;
+      font-size: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .result-name {
+      color: var(--heading);
+      font-weight: 600;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      flex: 1 1 auto;
+      min-width: 0;
+    }
+
+    .result-score {
+      font-family: ui-monospace, SFMono-Regular, monospace;
+      color: var(--badge-text);
+      background: var(--badge-bg);
+      border: 1px solid var(--badge-border);
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .empty-msg {
+      color: var(--muted);
+      font-size: 13px;
+      padding: 24px 0;
+      text-align: center;
+      grid-column: 1 / -1;
+    }
+
+    /* Tablets */
+    @media (max-width: 768px) {
+      .grid {
+        grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+      }
+      .controls > .btn {
+        width: 100%;
+      }
+    }
+
+    /* Phones */
+    @media (max-width: 520px) {
+      body {
+        padding: 8px;
+      }
+      .container {
+        padding: 14px;
+        border-radius: 12px;
+      }
+      .tabs {
+        display: grid;
+        grid-template-columns: 1fr;
+        gap: 6px;
+      }
+      .tab-btn {
+        width: 100%;
+        text-align: center;
+        white-space: normal;
+        padding: 10px 12px;
+      }
+      .bar {
+        padding: 10px;
+        gap: 8px;
+      }
+      .bar input[type="text"] {
+        flex-basis: 100%;
+        order: 3;
+        font-size: 16px; /* Prevents iOS Safari auto-zoom */
+        padding-top: 6px;
+        border-top: 1px solid var(--border);
+      }
+      .status {
+        margin-left: auto;
+      }
+      .controls-left {
+        width: 100%;
+        flex-direction: column;
+        align-items: stretch;
+      }
+      .controls-left .btn-secondary {
+        width: 100%;
+      }
+      label.slider-label {
+        width: 100%;
+        justify-content: space-between;
+        padding: 4px 0;
+      }
+      input[type="range"] {
+        flex: 1;
+        width: auto;
+        max-width: none;
+      }
+      .grid {
+        grid-template-columns: 1fr;
+      }
+      .result-name {
+        max-width: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="eyebrow">Image Search &amp; Detection</div>
+    <h1>Find the photo, then mark what the phrase refers to</h1>
+
+    <div class="tabs">
+      <button class="tab-btn active" data-tab="online">Search Online &amp; Detect</button>
+      <button class="tab-btn" data-tab="single">Single Image Segment</button>
+      <button class="tab-btn" data-tab="gallery">Search Gallery &amp; Detect</button>
+    </div>
+
+    <!-- TAB 1: SINGLE IMAGE -->
+    <div id="tab-single" class="tab-panel">
+      <div class="stage">
+        <canvas id="singleCanvas" width="640" height="360"></canvas>
+      </div>
+      <div class="bar">
+        <span class="tag">[SEGMENT]</span>
+        <input id="singlePhrase" type="text" placeholder="e.g. blue shirt, face, sky..." value="blue shirt" />
+        <span id="singleStatus" class="status">ready</span>
+      </div>
+      <div class="controls">
+        <div class="controls-left">
+          <label class="btn btn-secondary" for="singleFile">Choose Image</label>
+          <input id="singleFile" type="file" accept="image/*" />
+          <label class="slider-label">
+            Threshold
+            <input id="threshSlider" type="range" min="0.1" max="0.9" step="0.05" value="0.5" />
+            <span id="threshVal">0.50</span>
+          </label>
+        </div>
+        <button id="segmentBtn" class="btn">Segment</button>
+      </div>
+    </div>
+
+    <!-- TAB 2: LOCAL GALLERY -->
+    <div id="tab-gallery" class="tab-panel">
+      <div class="bar">
+        <span class="tag">[SEARCH + SEGMENT]</span>
+        <input id="galleryPhrase" type="text" placeholder="e.g. a person wearing a blue shirt" />
+        <span id="galleryStatus" class="status">ready</span>
+      </div>
+      <div class="controls">
+        <div class="controls-left">
+          <label class="btn btn-secondary" for="galleryUpload">Upload to Gallery</label>
+          <input id="galleryUpload" type="file" accept="image/*" multiple />
+          <button id="reindexBtn" class="btn btn-secondary">Reindex</button>
+          <label class="slider-label">
+            Top K
+            <input id="topKSlider" type="range" min="1" max="12" step="1" value="4" />
+            <span id="topKVal">4</span>
+          </label>
+        </div>
+        <button id="searchBtn" class="btn">Search &amp; Detect</button>
+      </div>
+      <div id="galleryGrid" class="grid"></div>
+    </div>
+
+    <!-- TAB 3: ONLINE SEARCH -->
+    <div id="tab-online" class="tab-panel active">
+      <div class="bar">
+        <span class="tag">[WEB + SEGMENT]</span>
+        <input id="onlinePhrase" type="text" placeholder="e.g. red sports car, golden retriever, blue denim shirt" />
+        <span id="onlineStatus" class="status">ready</span>
+      </div>
+      <div class="controls">
+        <div class="controls-left">
+          <label class="slider-label">
+            Top K
+            <input id="onlineTopKSlider" type="range" min="1" max="8" step="1" value="4" />
+            <span id="onlineTopKVal">4</span>
+          </label>
+          <label class="slider-label">
+            Threshold
+            <input id="onlineThreshSlider" type="range" min="0.1" max="0.9" step="0.05" value="0.5" />
+            <span id="onlineThreshVal">0.50</span>
+          </label>
+        </div>
+        <button id="onlineSearchBtn" class="btn">Search Online &amp; Detect</button>
+      </div>
+      <div id="onlineGrid" class="grid"></div>
+    </div>
+  </div>
+
+  <script>
+    // Tabs
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+        btn.classList.add('active');
+        document.getElementById('tab-' + btn.dataset.tab).classList.add('active');
+      });
+    });
+
+    // Slider labels
+    const threshSlider = document.getElementById('threshSlider');
+    const threshVal = document.getElementById('threshVal');
+    threshSlider.addEventListener('input', () => threshVal.textContent = parseFloat(threshSlider.value).toFixed(2));
+
+    const topKSlider = document.getElementById('topKSlider');
+    const topKVal = document.getElementById('topKVal');
+    topKSlider.addEventListener('input', () => topKVal.textContent = topKSlider.value);
+
+    const onlineTopKSlider = document.getElementById('onlineTopKSlider');
+    const onlineTopKVal = document.getElementById('onlineTopKVal');
+    onlineTopKSlider.addEventListener('input', () => onlineTopKVal.textContent = onlineTopKSlider.value);
+
+    const onlineThreshSlider = document.getElementById('onlineThreshSlider');
+    const onlineThreshVal = document.getElementById('onlineThreshVal');
+    onlineThreshSlider.addEventListener('input', () => onlineThreshVal.textContent = parseFloat(onlineThreshSlider.value).toFixed(2));
+
+    // Shared overlay drawer
+    function drawOverlay(canvas, img, data) {
+      const ctx = canvas.getContext('2d');
+      const w = img.naturalWidth || img.width;
+      const h = img.naturalHeight || img.height;
+      canvas.width = w;
+      canvas.height = h;
+      ctx.drawImage(img, 0, 0, w, h);
+
+      if (!data || !data.mask) return;
+      const G = data.grid_size || 16;
+      const cw = w / G;
+      const ch = h / G;
+
+      // Teal patch mask (#14B8A6)
+      ctx.fillStyle = 'rgba(20, 184, 166, 0.36)';
+      ctx.strokeStyle = 'rgba(20, 184, 166, 0.45)';
+      ctx.lineWidth = 1;
+      for (let r = 0; r < G; r++) {
+        for (let c = 0; c < G; c++) {
+          if (data.mask[r] && data.mask[r][c] === 1) {
+            ctx.fillRect(c * cw, r * ch, cw, ch);
+            ctx.strokeRect(c * cw, r * ch, cw, ch);
+          }
+        }
+      }
+
+      // Orange bounding boxes (#F97316)
+      if (data.instances && data.instances.length) {
+        ctx.strokeStyle = '#F97316';
+        ctx.lineWidth = Math.max(2, Math.round(Math.min(w, h) * 0.006));
+        data.instances.forEach(inst => {
+          const [x1, y1, x2, y2] = inst.box;
+          ctx.strokeRect(x1 * w, y1 * h, (x2 - x1) * w, (y2 - y1) * h);
+        });
+      }
+    }
+
+    function renderResultCards(container, results, isExternal = false) {
+      container.innerHTML = '';
+      if (!results || results.length === 0) {
+        container.innerHTML = '<div class="empty-msg">No matching images found.</div>';
+        return;
+      }
+
+      results.forEach(item => {
+        const card = document.createElement('div');
+        card.className = 'result-card';
+
+        const canvas = document.createElement('canvas');
+        const img = new Image();
+        if (isExternal) img.crossOrigin = 'anonymous';
+        img.onload = () => drawOverlay(canvas, img, item);
+        img.onerror = () => {
+          const ctx = canvas.getContext('2d');
+          canvas.width = 320;
+          canvas.height = 240;
+          ctx.fillStyle = '#FAF9F6';
+          ctx.fillRect(0, 0, 320, 240);
+          ctx.fillStyle = '#78716C';
+          ctx.font = '13px sans-serif';
+          ctx.fillText('Image blocked by host', 85, 120);
+        };
+        img.src = item.url;
+
+        const meta = document.createElement('div');
+        meta.className = 'result-meta';
+
+        const name = document.createElement('span');
+        name.className = 'result-name';
+        name.title = item.filename;
+        name.textContent = item.filename;
+
+        const score = document.createElement('span');
+        score.className = 'result-score';
+        score.textContent = `sim ${item.similarity} • ${item.active_patches}p`;
+
+        meta.appendChild(name);
+        meta.appendChild(score);
+        card.appendChild(canvas);
+        card.appendChild(meta);
+        container.appendChild(card);
+      });
+    }
+
+    // TAB 1: Single Image Segment
+    const singleFile = document.getElementById('singleFile');
+    const singleCanvas = document.getElementById('singleCanvas');
+    const singleStatus = document.getElementById('singleStatus');
+    let currentImg = null;
+    let currentFile = null;
+
+    singleFile.addEventListener('change', () => {
+      const f = singleFile.files[0];
+      if (!f) return;
+      currentFile = f;
+      const reader = new FileReader();
+      reader.onload = e => {
+        const img = new Image();
+        img.onload = () => {
+          currentImg = img;
+          singleCanvas.width = img.naturalWidth;
+          singleCanvas.height = img.naturalHeight;
+          singleCanvas.getContext('2d').drawImage(img, 0, 0);
+          singleStatus.textContent = 'loaded';
+        };
+        img.src = e.target.result;
+      };
+      reader.readAsDataURL(f);
+    });
+
+    document.getElementById('segmentBtn').addEventListener('click', async () => {
+      if (!currentFile) { singleStatus.textContent = 'pick an image first'; return; }
+      const phrase = document.getElementById('singlePhrase').value.trim();
+      if (!phrase) { singleStatus.textContent = 'enter a phrase'; return; }
+
+      singleStatus.textContent = 'running...';
+      const fd = new FormData();
+      fd.append('file', currentFile);
+      fd.append('phrase', phrase);
+      fd.append('threshold', threshSlider.value);
+
+      try {
+        const res = await fetch('/segment', { method: 'POST', body: fd });
+        const data = await res.json();
+        drawOverlay(singleCanvas, currentImg, data);
+        singleStatus.textContent = `${data.active_patches} of ${data.grid_size * data.grid_size} patches`;
+      } catch (err) {
+        singleStatus.textContent = 'error';
+      }
+    });
+
+    // TAB 2: Local Gallery
+    const galleryStatus = document.getElementById('galleryStatus');
+    const galleryGrid = document.getElementById('galleryGrid');
+
+    document.getElementById('galleryUpload').addEventListener('change', async (e) => {
+      const files = e.target.files;
+      if (!files.length) return;
+      galleryStatus.textContent = 'uploading...';
+      const fd = new FormData();
+      for (const f of files) fd.append('files', f);
+      const res = await fetch('/gallery/upload', { method: 'POST', body: fd });
+      const data = await res.json();
+      galleryStatus.textContent = `${data.indexed_count} indexed`;
+    });
+
+    document.getElementById('reindexBtn').addEventListener('click', async () => {
+      galleryStatus.textContent = 'indexing...';
+      const res = await fetch('/gallery/reindex', { method: 'POST' });
+      const data = await res.json();
+      galleryStatus.textContent = `${data.indexed_count} indexed`;
+    });
+
+    document.getElementById('searchBtn').addEventListener('click', async () => {
+      const phrase = document.getElementById('galleryPhrase').value.trim();
+      if (!phrase) { galleryStatus.textContent = 'enter a query'; return; }
+      galleryStatus.textContent = 'searching...';
+      const fd = new FormData();
+      fd.append('phrase', phrase);
+      fd.append('top_k', topKSlider.value);
+      fd.append('threshold', threshSlider.value);
+
+      try {
+        const res = await fetch('/search_and_segment', { method: 'POST', body: fd });
+        const data = await res.json();
+        galleryStatus.textContent = `${(data.results || []).length} matches`;
+        renderResultCards(galleryGrid, data.results || [], false);
+      } catch (err) {
+        galleryStatus.textContent = 'error';
+      }
+    });
+
+    // TAB 3: Online Search
+    const onlineStatus = document.getElementById('onlineStatus');
+    const onlineGrid = document.getElementById('onlineGrid');
+    const onlineSearchBtn = document.getElementById('onlineSearchBtn');
+
+    onlineSearchBtn.addEventListener('click', async () => {
+      const phrase = document.getElementById('onlinePhrase').value.trim();
+      if (!phrase) { onlineStatus.textContent = 'enter a query'; return; }
+      onlineStatus.textContent = 'searching web...';
+      onlineSearchBtn.disabled = true;
+
+      const fd = new FormData();
+      fd.append('phrase', phrase);
+      fd.append('top_k', onlineTopKSlider.value);
+      fd.append('threshold', onlineThreshSlider.value);
+
+      try {
+        const res = await fetch('/online_search_and_segment', { method: 'POST', body: fd });
+        const data = await res.json();
+        if (data.error) {
+          onlineStatus.textContent = 'error';
+          onlineGrid.innerHTML = `<div class="empty-msg">${data.error}</div>`;
+        } else {
+          onlineStatus.textContent = `${(data.results || []).length} matches`;
+          renderResultCards(onlineGrid, data.results || [], true);
+        }
+      } catch (err) {
+        onlineStatus.textContent = 'error';
+        onlineGrid.innerHTML = '<div class="empty-msg">Request failed. Check your terminal logs.</div>';
+      } finally {
+        onlineSearchBtn.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>
